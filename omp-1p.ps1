@@ -69,8 +69,11 @@ try {
 }
 
 $omp = (Get-Command omp -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-$requiredKeys = @('MICU_GPT_CHEAP_API_KEY', 'MICU_GPT_API_KEY', 'CCTQ_GPT_API_KEY')
-$optionalKeys = @('CCTQ_GPT_EXP_API_KEY', 'FOURZAPI_API_KEY')
+$keys = & python (Join-Path $PSScriptRoot 'cap-context.py') --keys
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+$schema = $keys | ConvertFrom-Json
+$requiredKeys = @($schema.required)
+$optionalKeys = @($schema.optional)
 $previousKeys = @{}
 foreach ($key in ($requiredKeys + $optionalKeys)) {
     $previousKeys[$key] = [Environment]::GetEnvironmentVariable($key, 'Process')

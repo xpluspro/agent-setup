@@ -10,14 +10,12 @@ for dep in bash python3 curl tar; do
 done
 mkdir -p "$bindir"
 tmp=$(mktemp -d)
-config_tmp=
 launcher_tmp=
 router_stage=
 cleanup() {
     if [ -n "$launcher_tmp" ]; then rm -f "$launcher_tmp"; fi
     if [ -n "$router_stage" ]; then rm -rf "$router_stage"; fi
     rm -rf "$tmp"
-    if [ -n "$config_tmp" ]; then rm -f "$config_tmp"; fi
 }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
@@ -50,77 +48,11 @@ if [ -f "$router_dir/.context-cap" ]; then cp "$router_dir/.context-cap" "$route
 if [ -f "$router_dir/channels.json" ]; then
     cp "$router_dir/channels.json" "$router_stage/channels.json"
 fi
-rm -rf "$router_dir"
-mv "$router_stage" "$router_dir"
-router_stage=
-mkdir -p "$dir"
-config_tmp=$(mktemp "$dir/.models.XXXXXX")
-cat > "$config_tmp" <<'YAML'
-providers:
-  4zapi:
-    baseUrl: https://4zapi.com/v1
-    api: openai-completions
-    apiKey: FOURZAPI_API_KEY
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-  cctq:
-    baseUrl: https://www.cctq.ai/v1
-    api: openai-responses
-    apiKey: CCTQ_GPT_API_KEY
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-  cctq-exp:
-    baseUrl: https://www.cctq.ai/v1
-    api: openai-responses
-    apiKey: CCTQ_GPT_EXP_API_KEY
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-  micu-cheap:
-    baseUrl: https://www.micuapi.ai/v1
-    api: openai-responses
-    apiKey: MICU_GPT_CHEAP_API_KEY
-    headers:
-      User-Agent: codex_cli_rs/0.77.0
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-  micu:
-    baseUrl: https://www.micuapi.ai/v1
-    api: openai-responses
-    apiKey: MICU_GPT_API_KEY
-    headers:
-      User-Agent: codex_cli_rs/0.77.0
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-YAML
-if ! ln "$config_tmp" "$dir/models.yml" 2>/dev/null; then
-    sed '/^    # agent-setup context limits$/,/^    # end context limits$/d' "$dir/models.yml" > "$tmp/base.yml"
-    if ! cmp -s "$config_tmp" "$tmp/base.yml"; then
-        python3 - "$tmp/base.yml" "$dir/models.yml" "$config_tmp" <<'CHECK_OLD'
-import hashlib, pathlib, re, sys
-base, previous, target = map(pathlib.Path, sys.argv[1:])
-if hashlib.sha256(base.read_bytes()).hexdigest() not in ("a4bdfa23dc2040651c375899c7d84b14329128a4fcaaad88bfda320c6aa55809", "6b9db52b7e4caf643d0f01b8efe740989735a0ecc34fce2c4f1d686a4c795535", "84e1a2204b7f299569c5bd824b048530421dd6c607d5caaca0af143b8a1e891f", "d28b46452c9c6b7327572e4554aad55ddb946969fbdd93706ce6ef196d411926"):
-    sys.exit("Existing models.yml is customized. Merge the relay definitions or choose a separate PI_CODING_AGENT_DIR.")
-providers = re.compile(r"^  ([^\s:]+):\n.*?(?=^  \S|\Z)", re.M | re.S)
-generated = re.compile(r"^    # agent-setup context limits\n.*?^    # end context limits\n", re.M | re.S)
-cached = {}
-for provider in providers.finditer(previous.read_text()):
-    block = generated.search(provider[0])
-    if block:
-        cached[provider[1]] = block[0]
-target.write_text(providers.sub(lambda provider: provider[0] + cached.get(provider[1], ""), target.read_text()))
-CHECK_OLD
-        mv -f "$config_tmp" "$dir/models.yml"
-    fi
+if ! PYTHONPATH="$HOME/.omp/yaml-deps" python3 -c 'import yaml' 2>/dev/null; then
+    python3 -m pip install --target "$HOME/.omp/yaml-deps" --no-deps PyYAML==6.0.2 || {
+        echo 'Install Python 3 PyYAML (e.g. apk add py3-yaml) and retry.' >&2
+        exit 1
+    }
 fi
 mkdir -p "$HOME/.omp"
 launcher_tmp=$(mktemp "$HOME/.omp/.context.XXXXXX")
@@ -130,10 +62,14 @@ else
     curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/cap-context.py -o "$launcher_tmp"
     python3 - "$launcher_tmp" <<'CHECK_HELPER'
 import hashlib, pathlib, sys
-if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "9c8c11239fdeba105efdbcf278985afac6c72b41fae7f0eae79fc70281d615df":
+if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "ca7df2b048c4ca029c680ddf87a376dc9fe2299cd3a32cfc31eab15887b11e23":
     sys.exit("Installer and context helper versions differ. Download setup again.")
 CHECK_HELPER
 fi
+python3 "$launcher_tmp" --install
+rm -rf "$router_dir"
+mv "$router_stage" "$router_dir"
+router_stage=
 mv -f "$launcher_tmp" "$HOME/.omp/cap-context.py"
 launcher_tmp=$(mktemp "$HOME/.omp/.auth.XXXXXX")
 cat > "$launcher_tmp" <<'AUTH_SCRIPT'
@@ -201,25 +137,10 @@ pending=$(mktemp "$dir/.env.XXXXXX")
 if [[ -f "$dir/.env" ]]; then
     sed '/^# BEGIN agent-setup keys$/,/^# END agent-setup keys$/d' "$dir/.env" > "$pending"
 fi
-unset MICU_GPT_API_KEY MICU_GPT_CHEAP_API_KEY CCTQ_GPT_API_KEY
-unset CCTQ_GPT_EXP_API_KEY FOURZAPI_API_KEY
-"$cli" run --environment "$environment_id" -- /bin/sh -eu -c '
-    for key in "${MICU_GPT_API_KEY:-}" "${MICU_GPT_CHEAP_API_KEY:-}" "${CCTQ_GPT_API_KEY:-}"; do
-        case "$key" in ""|*[!a-zA-Z0-9_./+=:@%-]*) echo "Missing or unsupported API key value." >&2; exit 1 ;; esac
-    done
-    exec >> "$1"
-    printf "\n%s\n" "# BEGIN agent-setup keys"
-    printf "MICU_GPT_CHEAP_API_KEY=%s\n" "$MICU_GPT_CHEAP_API_KEY"
-    printf "MICU_GPT_API_KEY=%s\nCCTQ_GPT_API_KEY=%s\n" "$MICU_GPT_API_KEY" "$CCTQ_GPT_API_KEY"
-    for entry in "CCTQ_GPT_EXP_API_KEY=${CCTQ_GPT_EXP_API_KEY:-}" "FOURZAPI_API_KEY=${FOURZAPI_API_KEY:-}"; do
-        key=${entry%%=*}
-        value=${entry#*=}
-        [ -n "$value" ] || continue
-        case "$value" in *[!a-zA-Z0-9_./+=:@%-]*) echo "Unsupported optional API key value." >&2; exit 1 ;; esac
-        printf "%s=%s\n" "$key" "$value"
-    done
-    printf "%s\n" "# END agent-setup keys"
-' import-keys "$pending"
+helper="$HOME/.omp/cap-context.py"
+names=$(python3 "$helper" --env-names)
+for name in $names; do unset "$name"; done
+"$cli" run --environment "$environment_id" -- python3 "$helper" --import-env "$pending"
 unset OP_SERVICE_ACCOUNT_TOKEN
 mv -f "$pending" "$dir/.env"
 pending=

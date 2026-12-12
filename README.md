@@ -42,7 +42,9 @@ omp
 
 `/router` 用 Tab 切换渠道、设置和用量。输入名称筛选，Enter 启停或解锁，左右调序；设置页左右修改。上下文上限重启生效，其他调整仅本进程有效。
 
-自定义渠道：在本机 `models.yml` 的 `providers` 下按模板添加一个渠道，标头写成 `  relay-name: # router`（高价用 `# router expensive`），`apiKey` 填环境变量名。保存后在设置页重新发现。自定义渠道按文件顺序附加，未标记的第三方渠道不会加入。
+内置渠道统一在 `cap-context.py` 的 `RELAYS`、`SERVICES`、`FILTERS` 定义。修改后运行 `python3 cap-context.py --export` 生成 Windows 的 `models.yml` 和子模块独立配置 `channels.agent-setup.json`。安装和刷新不依赖这两个快照。
+
+自定义渠道：在本机 `models.yml` 的 `providers` 下用 YAML 块映射按模板添加一个渠道，标头写成 `  relay-name: # router`（高价用 `# router expensive`），`apiKey` 填环境变量名。保存后在设置页重新发现。自定义渠道按文件顺序附加，未标记的第三方渠道不会加入。
 
 余额不足时，共用同一密钥环境变量的渠道会一起暂停。充值后在 `/router` 选中渠道并选择充值解锁 解除暂停，下次请求即可使用。遇到 429 限流时，扩展会遵循上游的 `Retry-After`，冷却到期后渠道即可参与下一次请求。
 下表列出上游的参考单价。虚拟 provider 当前使用零价元数据，核对实际开销时请查上游账单。按 2026-12-09 核对的公开标准档，`gpt-6-astra` 每百万 token 的估算为：
@@ -69,7 +71,7 @@ curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/setup | b
 ~/.omp/auth
 ```
 
-若 raw 地址返回 404，使用有仓库读取权限的 Git 身份 clone。需要 Bash、curl、tar、Python 3.8+ 和可写的 HOME。Alpine 的 OMP 还需 libstdc++ 和 libgcc。
+若 raw 地址返回 404，使用有仓库读取权限的 Git 身份 clone。需要 Bash、curl、tar、Python 3.8+、PyYAML 6（缺少时 setup 尝试通过 pip 安装到 `~/.omp/yaml-deps`） 和可写的 HOME。Alpine 的 OMP 还需 libstdc++ 和 libgcc。
 
 ## 授权和本地存储
 
@@ -77,4 +79,4 @@ curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/setup | b
 
 导入的 API Key 以明文保存在当前用户的 `~/.omp/agent/.env`（权限 `0600`）。以后 OMP 从该文件读取，启动时无需访问 1Password。已有的其他 .env 配置会保留；指定 `PI_CODING_AGENT_DIR` 时使用对应目录。已有不同的 models.yml 时安装器会提示并保留原配置。[OMP 配置说明](https://github.com/can1357/oh-my-pi/blob/main/docs/providers.md)
 
-原生 Windows 的 `omp-1p.ps1` 是旧的运行时注入入口，须先设置 `OMP_OP_VAULT` 和 `OMP_OP_ITEM` 指定自己的保险库与条目。Windows 上要使用以上一次性导入流程，可在 WSL 中运行。
+原生 Windows 先运行 `python -m pip install PyYAML==6.0.2`。Windows 的 `omp-1p.ps1` 是旧的运行时注入入口，须先设置 `OMP_OP_VAULT` 和 `OMP_OP_ITEM` 指定自己的保险库与条目。Windows 上要使用以上一次性导入流程，可在 WSL 中运行。

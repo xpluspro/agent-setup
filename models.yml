@@ -1,16 +1,10 @@
 providers:
-  4zapi:
-    baseUrl: https://4zapi.com/v1
-    api: openai-completions
-    apiKey: FOURZAPI_API_KEY
-    authHeader: true
-    discovery:
-      type: openai-models-list
-      injectV1: false
-  sjtu:
-    baseUrl: https://models.sjtu.edu.cn/api/v1
-    api: openai-completions
-    apiKey: SJTU_API_KEY
+  micu-cheap:
+    baseUrl: https://www.micuapi.ai/v1
+    api: openai-responses
+    headers: &id001
+      User-Agent: codex_cli_rs/0.77.0
+    apiKey: MICU_GPT_CHEAP_API_KEY
     authHeader: true
     discovery:
       type: openai-models-list
@@ -31,22 +25,27 @@ providers:
     discovery:
       type: openai-models-list
       injectV1: false
-  micu-cheap:
+  micu:
     baseUrl: https://www.micuapi.ai/v1
     api: openai-responses
-    apiKey: MICU_GPT_CHEAP_API_KEY
-    headers:
-      User-Agent: codex_cli_rs/0.77.0
+    headers: *id001
+    apiKey: MICU_GPT_API_KEY
     authHeader: true
     discovery:
       type: openai-models-list
       injectV1: false
-  micu:
-    baseUrl: https://www.micuapi.ai/v1
-    api: openai-responses
-    apiKey: MICU_GPT_API_KEY
-    headers:
-      User-Agent: codex_cli_rs/0.77.0
+  4zapi:
+    baseUrl: https://4zapi.com/v1
+    api: openai-completions
+    apiKey: FOURZAPI_API_KEY
+    authHeader: true
+    discovery:
+      type: openai-models-list
+      injectV1: false
+  sjtu:
+    baseUrl: https://models.sjtu.edu.cn/api/v1
+    api: openai-completions
+    apiKey: SJTU_API_KEY
     authHeader: true
     discovery:
       type: openai-models-list
