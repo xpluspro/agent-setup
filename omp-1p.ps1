@@ -49,7 +49,7 @@ try {
         $archive = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N') + '.zip')
         $extractDir = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
         try {
-            Invoke-WebRequest -Uri 'https://github.com/xpluspro/llm-router/archive/2cb2b9e2f894b207553e5b4f81aea5b6593ac968.zip' -OutFile $archive
+            Invoke-WebRequest -Uri 'https://github.com/xpluspro/llm-router/archive/6cfefc18d22219c6fc10d2b7736485310326a09b.zip' -OutFile $archive
             Expand-Archive -LiteralPath $archive -DestinationPath $extractDir
             $source = Get-ChildItem -LiteralPath $extractDir -Directory | Select-Object -First 1
             Copy-Item -LiteralPath (Join-Path $source.FullName 'smart-provider') -Destination $stageDir -Recurse
@@ -62,6 +62,8 @@ try {
     if ([IO.File]::Exists($channels)) { Copy-Item -LiteralPath $channels -Destination (Join-Path $stageDir 'channels.json') -Force }
     $cap = Join-Path $extensionDir '.context-cap'
     if ([IO.File]::Exists($cap)) { Copy-Item -LiteralPath $cap -Destination (Join-Path $stageDir '.context-cap') -Force }
+    $prefs = Join-Path $extensionDir '.router-preferences.json'
+    if ([IO.File]::Exists($prefs)) { Copy-Item -LiteralPath $prefs -Destination $stageDir -Force }
     if ([IO.Directory]::Exists($extensionDir)) { [IO.Directory]::Delete($extensionDir, $true) }
     [IO.Directory]::Move($stageDir, $extensionDir)
 } finally {
