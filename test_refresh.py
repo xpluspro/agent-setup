@@ -68,6 +68,22 @@ class RefreshTest(unittest.TestCase):
         self.assertEqual(original, (self.root / "models.yml").read_bytes())
         self.assertFalse((self.root / "extensions/smart-provider/channels.json").exists())
 
+    def test_upgrade(self):
+        path = self.root / "models.yml"
+        custom = "  local: # router\n    api: openai-responses\n    apiKey: LOCAL_KEY\n    baseUrl: https://example.invalid/v1\n"
+        path.write_text("providers:\n" + custom)
+        relay.install(self.root)
+        merged = path.read_text()
+        self.assertIn(custom, merged)
+        self.assertEqual(set(relay.parse_models(merged)[0]), set(relay.parse_models(relay.template())[0]) | {"local"})
+        relay.install(self.root)
+        self.assertEqual(merged, path.read_text())
+        conflict = merged.replace("CCTQ_GPT_API_KEY", "DIFFERENT_KEY")
+        path.write_text(conflict)
+        with self.assertRaisesRegex(SystemExit, "cctq.apiKey"):
+            relay.install(self.root)
+        self.assertEqual(conflict, path.read_text())
+
     def test_templates(self):
         root = Path(__file__).parent
         self.assertEqual(relay.yaml.safe_load(relay.read(root / "models.yml")),

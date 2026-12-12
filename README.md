@@ -77,6 +77,6 @@ curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/setup | b
 
 服务账户令牌只在本次导入进程中使用。结束时脚本清除自己的令牌变量并删除临时配置和本次下载的 CLI。令牌本身仍有效，如需撤销，请在 1Password 中操作。[1Password 服务账户说明](https://developer.1password.com/docs/service-accounts/get-started/)
 
-导入的 API Key 以明文保存在当前用户的 `~/.omp/agent/.env`（权限 `0600`）。以后 OMP 从该文件读取，启动时无需访问 1Password。已有的其他 .env 配置会保留；指定 `PI_CODING_AGENT_DIR` 时使用对应目录。已有不同的 models.yml 时安装器会提示并保留原配置。[OMP 配置说明](https://github.com/can1357/oh-my-pi/blob/main/docs/providers.md)
+导入的 API Key 以明文保存在当前用户的 `~/.omp/agent/.env`（权限 `0600`）。以后 OMP 从该文件读取，启动时无需访问 1Password。已有的其他 .env 配置会保留；指定 `PI_CODING_AGENT_DIR` 时使用对应目录。升级保留自定义渠道并补齐缺少的内置渠道。同名渠道的地址、协议或认证配置冲突时，请按提示手动合并。[OMP 配置说明](https://github.com/can1357/oh-my-pi/blob/main/docs/providers.md)
 
 原生 Windows 先运行 `python -m pip install PyYAML==6.0.2`。Windows 的 `omp-1p.ps1` 是旧的运行时注入入口，须先设置 `OMP_OP_VAULT` 和 `OMP_OP_ITEM` 指定自己的保险库与条目。Windows 上要使用以上一次性导入流程，可在 WSL 中运行。

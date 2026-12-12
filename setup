@@ -12,7 +12,16 @@ mkdir -p "$bindir"
 tmp=$(mktemp -d)
 launcher_tmp=
 router_stage=
+router_backup=
+switching=no
 cleanup() {
+    if [ -n "$router_backup" ] && [ -d "$router_backup" ]; then
+        if [ "$switching" = yes ]; then rm -rf "$router_dir"; fi
+        if [ -d "$router_backup/previous" ]; then
+            mv "$router_backup/previous" "$router_dir" || { echo "Restore from $router_backup/previous" >&2; exit 1; }
+        fi
+        rmdir "$router_backup"
+    fi
     if [ -n "$launcher_tmp" ]; then rm -f "$launcher_tmp"; fi
     if [ -n "$router_stage" ]; then rm -rf "$router_stage"; fi
     rm -rf "$tmp"
@@ -38,9 +47,9 @@ if [ -f "$0" ] && [ -d "$(dirname "$0")/llm-router/smart-provider/src" ]; then
     router_source="$(dirname "$0")/llm-router/smart-provider"
 else
     router_archive="$tmp/llm-router.tar.gz"
-    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/6cfefc18d22219c6fc10d2b7736485310326a09b -o "$router_archive"
+    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/56261bad81d312ea67a727c0f8edba8c3739f052 -o "$router_archive"
     mkdir "$tmp/llm-router"
-    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-6cfefc18d22219c6fc10d2b7736485310326a09b/smart-provider"
+    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-56261bad81d312ea67a727c0f8edba8c3739f052/smart-provider"
     router_source="$tmp/llm-router"
 fi
 cp -R "$router_source/src" "$router_source/index.ts" "$router_source/package.json" "$router_source/channels.json" "$router_stage/"
@@ -63,15 +72,24 @@ else
     curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/cap-context.py -o "$launcher_tmp"
     python3 - "$launcher_tmp" <<'CHECK_HELPER'
 import hashlib, pathlib, sys
-if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "ca7df2b048c4ca029c680ddf87a376dc9fe2299cd3a32cfc31eab15887b11e23":
+if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "60efc38b0ee02fcfc84ce8dbebe7b332dc6e3c21207398d85db578c0ec1ae2dd":
     sys.exit("Installer and context helper versions differ. Download setup again.")
 CHECK_HELPER
 fi
-python3 "$launcher_tmp" --install
-rm -rf "$router_dir"
+router_backup=$(mktemp -d "$dir/extensions/.router-backup.XXXXXX")
+if [ -d "$router_dir" ]; then mv "$router_dir" "$router_backup/previous"; fi
+switching=yes
 mv "$router_stage" "$router_dir"
 router_stage=
+for file in index.ts src/index.ts src/router.ts package.json channels.json; do
+    test -s "$router_dir/$file" || { echo "Incomplete Router: $file" >&2; exit 1; }
+done
+python3 -m json.tool "$router_dir/channels.json" >/dev/null
+python3 "$launcher_tmp" --install
 mv -f "$launcher_tmp" "$HOME/.omp/cap-context.py"
+retired=$router_backup
+router_backup=
+rm -rf "$retired"
 launcher_tmp=$(mktemp "$HOME/.omp/.auth.XXXXXX")
 cat > "$launcher_tmp" <<'AUTH_SCRIPT'
 #!/usr/bin/env bash

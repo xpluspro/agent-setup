@@ -494,12 +494,36 @@ def install(agent):
     if path.exists():
         _, cards, spans = parse_models(original)
         base = render_models(original, spans, {})
-        if yaml.safe_load(base) == yaml.safe_load(desired):
-            return
-        if hashlib.sha256(base.encode()).hexdigest() not in LEGACY:
-            raise SystemExit("Existing models.yml is customized. Merge the relay definitions or choose a separate PI_CODING_AGENT_DIR.")
-        _, _, spans = parse_models(desired)
-        desired = render_models(desired, spans, cards)
+        if hashlib.sha256(base.encode()).hexdigest() in LEGACY:
+            _, _, spans = parse_models(desired)
+            desired = render_models(desired, spans, cards)
+        else:
+            official = yaml.safe_load(desired)["providers"]
+            current = yaml.safe_load(base) or {}
+            providers = current.get("providers", {})
+            for name in official.keys() & providers.keys():
+                expected, actual = official[name], providers[name]
+                for field in ("baseUrl", "api", "apiKey", "authHeader"):
+                    if actual.get(field, expected[field]) != expected[field]:
+                        raise SystemExit(f"Conflict in providers.{name}.{field}; merge manually.")
+            missing = {k: v for k, v in official.items() if k not in providers}
+            if not missing:
+                return
+            root = yaml.compose(original, Loader=yaml.SafeLoader)
+            section = next((v for k, v in root.value if k.value == "providers"), None) if root else None
+            if section is None:
+                desired = desired + original
+            elif section.flow_style:
+                if providers:
+                    raise SystemExit("Use a block mapping for providers before upgrading.")
+                # Managed providers require block mappings on refresh.
+                desired = original[:section.start_mark.index] + "\n" + template().split("\n", 1)[1] + original[section.end_mark.index:]
+            else:
+                pos = section.start_mark.index - section.start_mark.column
+                prefix = " " * section.start_mark.column
+                block = yaml.safe_dump(missing, sort_keys=False)
+                desired = original[:pos] + "".join(prefix + row for row in block.splitlines(True)) + original[pos:]
+            parse_models(desired)
     publish([(path, original, desired)])
 
 
