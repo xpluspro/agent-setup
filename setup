@@ -47,9 +47,9 @@ if [ -f "$0" ] && [ -d "$(dirname "$0")/llm-router/smart-provider/src" ]; then
     router_source="$(dirname "$0")/llm-router/smart-provider"
 else
     router_archive="$tmp/llm-router.tar.gz"
-    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/56261bad81d312ea67a727c0f8edba8c3739f052 -o "$router_archive"
+    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/0039ac8de316926d09d127ea12d0012099b986a7 -o "$router_archive"
     mkdir "$tmp/llm-router"
-    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-56261bad81d312ea67a727c0f8edba8c3739f052/smart-provider"
+    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-0039ac8de316926d09d127ea12d0012099b986a7/smart-provider"
     router_source="$tmp/llm-router"
 fi
 cp -R "$router_source/src" "$router_source/index.ts" "$router_source/package.json" "$router_source/channels.json" "$router_stage/"
