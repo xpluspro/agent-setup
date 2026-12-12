@@ -49,7 +49,7 @@ try {
         $archive = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N') + '.zip')
         $extractDir = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
         try {
-            Invoke-WebRequest -Uri 'https://github.com/xpluspro/llm-router/archive/cd9183ee74a697dc6190ac861a45e8eae68aea27.zip' -OutFile $archive
+            Invoke-WebRequest -Uri 'https://github.com/xpluspro/llm-router/archive/2c5d22201b225257d62e25d6b53bcf606638bb3f.zip' -OutFile $archive
             Expand-Archive -LiteralPath $archive -DestinationPath $extractDir
             $source = Get-ChildItem -LiteralPath $extractDir -Directory | Select-Object -First 1
             Copy-Item -LiteralPath (Join-Path $source.FullName 'smart-provider') -Destination $stageDir -Recurse

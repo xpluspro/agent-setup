@@ -49,13 +49,14 @@ MICU_BASE = {"gpt-6.1-sol": (2, 10, .1, 2.5), "gpt-6-astra": (10, 50, 1, 12.5),
              "gpt-6-sol": (2, 10, .2, 2.5), "gpt-5.6-terra": (2, 12, .2, 2.5),
              "gpt-5.6-luna": (.2, 1.2, .02, .25)}
 BLOCK = re.compile(r"^    # agent-setup context limits\n.*?^    # end context limits\n", re.M | re.S)
-PROVIDER = re.compile(r"^  (" + "|".join(map(re.escape, ROUTER_ORDER)) + r"):[ \t]*$", re.M)
+PROVIDER = re.compile(r"^  (" + "|".join(map(re.escape, ROUTER_ORDER)) +
+                      r"|[A-Za-z0-9_.-]+(?=:[ \t]+# router(?: expensive)?[ \t]*$)):[ \t]*(?:# router(?: expensive)?)?[ \t]*$", re.M)
 
 
 def provider_metadata(config):
     metadata = {}
     for match in PROVIDER.finditer(config):
-        end = re.search(r"^  \S[^\n]*:\s*$", config[match.end():], re.M)
+        end = re.search(r"^  \S[^\n]*:[ \t]*(?:#.*)?$", config[match.end():], re.M)
         block = config[match.end():match.end() + end.start()] if end else config[match.end():]
         values = {key: value for key, value in re.findall(
             r"^    (baseUrl|api|apiKey):\s*(\S+)\s*$", block, re.M)}
@@ -64,6 +65,8 @@ def provider_metadata(config):
             protocol = "anthropic" if api.startswith("anthropic-") else "google" if api.startswith("google-") else "openai"
             metadata[match[1]] = {"baseUrl": values["baseUrl"], "api": api,
                                   "apiKeyEnv": values["apiKey"], "protocol": protocol}
+            if match[0].rstrip().endswith("# router expensive"):
+                metadata[match[1]]["tier"] = "expensive"
             user_agent = re.search(r"^    headers:\n(?:      [^\n]*\n)*?      User-Agent: ([^\n]+)$", block, re.M)
             if user_agent:
                 metadata[match[1]]["headers"] = {"User-Agent": user_agent[1].strip()}
@@ -79,7 +82,7 @@ def _router_entry(provider, config):
 
 def router_providers(metadata):
     providers = []
-    for provider in ROUTER_ORDER:
+    for provider in dict.fromkeys((*ROUTER_ORDER, *metadata)):
         config = metadata.get(provider)
         if not config:
             continue
@@ -88,7 +91,7 @@ def router_providers(metadata):
             entry["include"] = ["^gemini-"]
         elif provider == "sjtu":
             entry["exclude"] = ["^gemini-", "^gpt-"]
-        else:
+        elif provider in ORDER:
             entry["exclude"] = ["^gemini-"]
         providers.append(entry)
     return providers
@@ -96,12 +99,12 @@ def router_providers(metadata):
 
 def router_catalog(catalogs, metadata):
     models = {}
-    for provider in ROUTER_ORDER:
+    for provider in dict.fromkeys((*ROUTER_ORDER, *metadata)):
         config = metadata.get(provider)
         if not config:
             continue
         for name, card in catalogs.get(provider, {}).items():
-            if name.startswith("gemini-") != (provider in GEMINI_ORDER):
+            if provider in ROUTER_ORDER and name.startswith("gemini-") != (provider in GEMINI_ORDER):
                 continue
             if provider == "sjtu" and name.startswith("gpt-"):
                 continue
@@ -207,7 +210,7 @@ def native_config(agent, policy):
 
 def routing(catalogs):
     # A model's availability is independent of which relay is first for it.
-    available = {name for provider in ORDER for name in catalogs.get(provider, {})}
+    available = {name for provider in catalogs if provider not in (*GEMINI_ORDER, "sjtu") for name in catalogs.get(provider, {})}
     families = {}
     for name in available:
         match = re.fullmatch(r"gpt-(\d+(?:\.\d+)*)-(astra|sol)", name)
@@ -352,7 +355,7 @@ def refresh(local=False):
                  }
         if fresh:
             catalogs[provider] = fresh
-    if not any(catalogs.get(p) for p in ROUTER_ORDER):
+    if not any(catalogs.get(p) for p in providers):
         if (agent / "relay-policy.json").exists():
             print("Relay catalogs unavailable; keeping the last routing policy.", file=sys.stderr)
             return

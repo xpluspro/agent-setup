@@ -40,9 +40,9 @@ if [ -f "$0" ] && [ -d "$(dirname "$0")/llm-router/smart-provider/src" ]; then
     router_source="$(dirname "$0")/llm-router/smart-provider"
 else
     router_archive="$tmp/llm-router.tar.gz"
-    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/cd9183ee74a697dc6190ac861a45e8eae68aea27 -o "$router_archive"
+    curl -fsSL --retry 3 https://codeload.github.com/xpluspro/llm-router/tar.gz/2c5d22201b225257d62e25d6b53bcf606638bb3f -o "$router_archive"
     mkdir "$tmp/llm-router"
-    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-cd9183ee74a697dc6190ac861a45e8eae68aea27/smart-provider"
+    tar -xzf "$router_archive" -C "$tmp/llm-router" --strip-components=2 "llm-router-2c5d22201b225257d62e25d6b53bcf606638bb3f/smart-provider"
     router_source="$tmp/llm-router"
 fi
 cp -R "$router_source/src" "$router_source/index.ts" "$router_source/package.json" "$router_source/channels.json" "$router_stage/"
@@ -130,7 +130,7 @@ else
     curl -fsSL https://raw.githubusercontent.com/xpluspro/agent-setup/main/cap-context.py -o "$launcher_tmp"
     python3 - "$launcher_tmp" <<'CHECK_HELPER'
 import hashlib, pathlib, sys
-if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "d66215006624ca334bfa290b9a0ad49e404728830b11c9a3c306d8a06b620f14":
+if hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest() != "9c8c11239fdeba105efdbcf278985afac6c72b41fae7f0eae79fc70281d615df":
     sys.exit("Installer and context helper versions differ. Download setup again.")
 CHECK_HELPER
 fi
