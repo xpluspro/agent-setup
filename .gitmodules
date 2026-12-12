@@ -1,0 +1,3 @@
+[submodule "llm-router"]
+	path = llm-router
+	url = ../llm-router.git

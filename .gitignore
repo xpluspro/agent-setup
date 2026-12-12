@@ -1,0 +1,5 @@
+.env
+.env.*
+__pycache__/
+service-account-token
+environment-access
